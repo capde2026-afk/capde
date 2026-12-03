@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- ✏️ 브라우저 탭 제목과 검색·카카오톡 공유 미리보기 문구 -->
+  <title>AI 기반 선박 착빙 감지 및 선택적 제빙 시스템 | 얼음땡</title>
+  <meta name="description" content="흘수 센서와 자이로센서, AI로 선박 상갑판의 착빙 위치와 양을 찾아내고 그 구역의 열선만 켜는 선택적 제빙 시스템. 국립부경대학교 조선해양시스템전공 2026 캡스톤 디자인">
+  <meta property="og:title" content="AI 기반 선박 착빙 감지 및 선택적 제빙 시스템">
+  <meta property="og:description" content="상갑판 어디에 얼마나 얼음이 붙었는지 찾아내고, 그 구역의 열선만 켭니다.">
+  <!-- ✏️ 배포 후 대표 사진 주소로 바꾸세요. 예: https://아이디.github.io/저장소/images/hero.jpg -->
+  <meta property="og:image" content="images/hero.jpg">
+
+  <!-- 탭 아이콘(눈꽃) -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>❄️</text></svg>">
+
+  <!-- 글꼴: Pretendard -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+
+  <style>
+    /* =========================================================
+       ✏️ 색 바꾸기: 아래 값만 고치면 사이트 전체 색이 바뀝니다
+       ========================================================= */
+    :root {
+      --navy: #0B2545;   /* 깊은 바다 — 기본 */
+      --navy-2: #13315C; /* 조금 밝은 남색 */
+      --ice: #8FD3E8;    /* 얼음 — 보조 */
+      --snow: #F4F8FB;   /* 눈 — 배경 */
+      --warn: #F08A4B;   /* 열선·경고 — 강조 */
+      --ink: #0B2545;    /* 본문 글자 */
+      --muted: #52637A;  /* 흐린 글자 */
+      --line: #D3E0EA;   /* 선 */
+      --maxw: 1120px;    /* 내용 최대 너비 */
+    }
+
+    /* ---------- 기본 ---------- */
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+      font-size: 17px;
+      line-height: 1.7;
+      color: var(--ink);
+      background: #fff;
+      word-break: keep-all;
+      -webkit-font-smoothing: antialiased;
+    }
+    img { max-width: 100%; display: block; }
+    [hidden] { display: none !important; }
+    a { color: inherit; }
+    :focus-visible { outline: 3px solid var(--warn); outline-offset: 3px; border-radius: 4px; }
+    .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    section.block { padding: 104px 0; }
+    section.tint { background: var(--snow); }
+    section.dark { background: var(--navy); color: #fff; }
+
+    .sec-head { max-width: 700px; margin-bottom: 48px; }
+    .sec-head h2 {
+      font-size: clamp(28px, 4.2vw, 42px);
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      font-weight: 800;
+      margin: 0 0 14px;
+    }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 18px; }
+    .dark .sec-head p { color: #B9CBDD; }
+
+    /* ---------- 상단 메뉴 ---------- */
+    .nav {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(11, 37, 69, 0.94);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      border-bottom: 1px solid rgba(143, 211, 232, 0.18);
+    }
+    .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { font-weight: 800; letter-spacing: -0.02em; text-decoration: none; font-size: 17px; }
+    .brand small { font-weight: 500; color: var(--ice); margin-left: 8px; font-size: 14px; }
+    .nav ul { list-style: none; display: flex; gap: 26px; margin: 0; padding: 0; font-size: 15px; }
+    .nav ul a { text-decoration: none; color: #D7E4EF; }
+    .nav ul a:hover { color: #fff; }
+    .menu-btn {
+      display: none; background: none; border: 1px solid rgba(255,255,255,.35); color: #fff;
+      border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 15px; cursor: pointer;
+    }
+
+    /* ---------- 메인(히어로) ---------- */
+    .hero {
+      background-color: var(--navy);
+      background-image:
+        linear-gradient(rgba(143,211,232,.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(143,211,232,.07) 1px, transparent 1px);
+      background-size: 40px 40px;
+      color: #fff;
+      padding: 88px 0 96px;
+      overflow: hidden;
+    }
+    .hero .wrap { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; }
+    .hero .org { color: var(--ice); font-size: 15px; margin: 0 0 18px; }
+    .hero h1 {
+      font-size: clamp(34px, 4.8vw, 56px);
+      line-height: 1.15;
+      letter-spacing: -0.035em;
+      font-weight: 800;
+      margin: 0 0 22px;
+    }
+    .hero .lead { font-size: 19px; color: #CFDDEA; margin: 0 0 34px; max-width: 30em; }
+    .btns { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn {
+      display: inline-block; text-decoration: none; font-weight: 700; font-size: 16px;
+      padding: 13px 22px; border-radius: 10px; border: 1.5px solid transparent;
+    }
+    .btn.primary { background: var(--ice); color: var(--navy); }
+    .btn.primary:hover { background: #fff; }
+    .btn.ghost { border-color: rgba(255,255,255,.45); color: #fff; }
+    .btn.ghost:hover { border-color: #fff; }
+    .deck-figure { margin: 0; }
+    .deck-figure figcaption { font-size: 14px; color: #A9BED2; margin-top: 12px; }
+    .deck-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: 13.5px; color: #CFDDEA; }
+    .deck-legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .deck-legend i { display: inline-block; flex: none; }
+    .lg-ice { width: 14px; height: 14px; border-radius: 3px; background: linear-gradient(90deg, rgba(232,246,252,.15), rgba(232,246,252,.85)); }
+    .lg-heat { width: 18px; height: 3px; border-radius: 2px; background: var(--warn); }
+    .lg-dist { width: 9px; height: 9px; background: var(--navy); border: 1.5px solid var(--ice); }
+    .lg-gyro { width: 9px; height: 9px; background: var(--ice); transform: rotate(45deg); }
+
+    /* ---------- 선박 상갑판 지도 ---------- */
+    .deck svg { width: 100%; height: auto; display: block; }
+    .deck .hull { fill: rgba(19, 49, 92, .65); stroke: var(--ice); stroke-width: 1.6; }
+    .deck .bay { stroke: rgba(143,211,232,.16); stroke-width: 1; }
+    .deck .cl { stroke: rgba(143,211,232,.35); stroke-dasharray: 6 6; }
+    .deck .bridge { fill: rgba(143,211,232,.12); stroke: rgba(143,211,232,.5); }
+    .deck .zone { stroke: rgba(143,211,232,.35); stroke-width: 1; transition: fill .8s ease, stroke .4s ease; }
+    .deck .zone.on { stroke: var(--warn); stroke-width: 2.5; }
+    .deck .heater { fill: none; stroke: rgba(143,211,232,.28); stroke-width: 1.6; stroke-linejoin: round; transition: stroke .4s ease; }
+    .deck .heater.on { stroke: var(--warn); stroke-width: 2.2; }
+    .deck text { font-family: inherit; fill: #CFE6F2; }
+    .deck .zname { font-size: 14px; fill: #A9C6D8; }
+    .deck .zval { font-size: 18px; font-weight: 700; fill: #fff; }
+    .deck .tag { font-size: 14px; fill: #A9C6D8; }
+    .deck .dist { fill: var(--navy); stroke: var(--ice); stroke-width: 1.5; }
+    .deck .gyro { fill: var(--ice); }
+
+    /* ---------- 배경·문제 ---------- */
+    .problem { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+    .problem article { border-top: 3px solid var(--line); padding-top: 22px; }
+    .problem article.chance { border-color: var(--ice); }
+    .problem article.risk { border-color: var(--warn); }
+    .problem h3 { font-size: 21px; letter-spacing: -0.02em; margin: 0 0 10px; }
+    .problem p { margin: 0; color: var(--muted); }
+    .goal {
+      margin-top: 56px; padding: 28px 32px; border-radius: 14px;
+      background: var(--navy); color: #fff; font-size: 20px; font-weight: 600; letter-spacing: -0.01em;
+    }
+    .source { font-size: 13px; color: var(--muted); margin-top: 14px; }
+    .source a { color: var(--muted); }
+
+    /* ---------- 시스템 흐름 (순서가 있으므로 번호 사용) ---------- */
+    .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; counter-reset: step; }
+    .flow li {
+      position: relative; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px 20px 24px;
+      counter-increment: step;
+    }
+    .flow li::before {
+      content: counter(step); display: inline-grid; place-items: center;
+      width: 30px; height: 30px; border-radius: 50%; background: var(--navy); color: #fff;
+      font-weight: 700; font-size: 14px; margin-bottom: 14px;
+    }
+    .flow li.out::before { background: var(--warn); }
+    .flow li:not(:last-child)::after {
+      content: ""; position: absolute; top: 37px; right: -19px; width: 20px; height: 2px; background: var(--navy);
+    }
+    .flow h3 { margin: 0 0 4px; font-size: 19px; }
+    .flow .dev { display: block; font-size: 14px; color: var(--navy-2); font-weight: 600; margin-bottom: 8px; }
+    .flow p { margin: 0; font-size: 15px; color: var(--muted); }
+
+    /* ---------- 하드웨어 ---------- */
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+    table.parts { width: 100%; border-collapse: collapse; font-size: 16px; }
+    table.parts th, table.parts td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    table.parts th { font-size: 14px; color: var(--muted); font-weight: 600; }
+    table.parts td.qty { text-align: center; width: 56px; }
+
+    /* 사진이 없을 때 보이는 자리표시 (자동) */
+    .ph {
+      display: grid; place-items: center; text-align: center;
+      aspect-ratio: 4 / 3; width: 100%;
+      border: 1.5px dashed #9FB4C7; border-radius: 14px;
+      background: repeating-linear-gradient(135deg, #F7FAFC 0 14px, #EEF4F8 14px 28px);
+      color: var(--muted); font-size: 14.5px; padding: 20px;
+    }
+    .ph code { display: inline-block; margin: 6px 0; background: #fff; padding: 2px 6px; border-radius: 6px; color: var(--navy); }
+    .ph.video { aspect-ratio: 16 / 9; }
+    .shot { border-radius: 14px; width: 100%; }
+    .cap { font-size: 14px; color: var(--muted); margin-top: 10px; }
+
+    /* ---------- AI 모델 ---------- */
+    .ai { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 16px; align-items: stretch; }
+    .ai .box { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+    .ai .box.model { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .ai .box h3 { margin: 0 0 10px; font-size: 18px; }
+    .ai .box ul { margin: 0; padding-left: 18px; font-size: 15.5px; }
+    .ai .box.model p { margin: 0; color: #CFDDEA; font-size: 15.5px; }
+    .ai .arrow { align-self: center; font-size: 26px; color: var(--navy-2); }
+    .ai-note { margin-top: 28px; color: var(--muted); max-width: 70ch; }
+
+    /* ---------- 실험·결과 ---------- */
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-bottom: 56px; }
+    .stat { border-left: 3px solid var(--ice); padding-left: 20px; }
+    .stat b { display: block; font-size: clamp(34px, 4.6vw, 50px); letter-spacing: -0.03em; line-height: 1.1; color: var(--navy); }
+    .stat span { color: var(--muted); font-size: 15.5px; }
+    .limits { margin-top: 40px; padding: 22px 26px; background: var(--snow); border-radius: 14px; }
+    .limits h3 { margin: 0 0 8px; font-size: 17px; }
+    .limits ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 15.5px; }
+
+    /* ---------- 실시간 모니터링 ---------- */
+    .status {
+      display: inline-flex; align-items: center; gap: 8px; font-size: 14px;
+      padding: 6px 12px; border-radius: 999px; background: rgba(143,211,232,.12); color: var(--ice); margin: 0 0 24px;
+    }
+    .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ice); }
+    .status.err { background: rgba(240,138,75,.14); color: #FFC7A6; }
+    .status.err::before { background: var(--warn); }
+    .status.idle { background: rgba(255,255,255,.06); color: #B9CBDD; }
+    .status.idle::before { background: #7F93A8; }
+    .live { display: grid; grid-template-columns: 7fr 4fr; gap: 32px; align-items: start; margin-bottom: 56px; }
+    .chart svg { width: 100%; height: auto; display: block; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; color: #CFDDEA; margin-top: 10px; }
+    .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+    .readouts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 20px; margin: 0; }
+    .readouts div { border-top: 1px solid rgba(143,211,232,.2); padding-top: 10px; }
+    .readouts dt { font-size: 13.5px; color: #A9BED2; }
+    .readouts dd { margin: 2px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+    .sub-head { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px; }
+    .sub-lead { margin: 0 0 24px; color: #B9CBDD; max-width: 60ch; }
+    .pipeline { list-style: none; margin: 0 0 40px; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 0; }
+    .pipeline li { display: flex; align-items: center; }
+    .pipeline li span {
+      display: inline-block; padding: 9px 14px; border-radius: 10px; font-size: 15px; font-weight: 600;
+      background: rgba(143,211,232,.1); border: 1px solid rgba(143,211,232,.3); color: #E6F1F8;
+    }
+    .pipeline li.key span { background: var(--ice); border-color: var(--ice); color: var(--navy); }
+    .pipeline li:not(:last-child)::after { content: ""; width: 26px; height: 2px; background: rgba(143,211,232,.55); margin: 0 4px; }
+    .pipeline small { display: block; font-weight: 500; font-size: 12.5px; color: #A9BED2; }
+    .pipeline li.key small { color: var(--navy-2); }
+
+    .monitor { display: grid; grid-template-columns: 7fr 4fr; gap: 32px; align-items: start; }
+    .panel { background: rgba(19, 49, 92, .55); border: 1px solid rgba(143,211,232,.22); border-radius: 16px; padding: 24px; }
+    .panel h3 { margin: 0 0 14px; font-size: 17px; color: #E6F1F8; font-weight: 600; }
+    .panel .ph { border-color: rgba(143,211,232,.4); background: repeating-linear-gradient(135deg, rgba(143,211,232,.06) 0 14px, rgba(143,211,232,.02) 14px 28px); color: #B9CBDD; aspect-ratio: 16 / 10; }
+    .panel .ph code { background: rgba(255,255,255,.12); color: #fff; }
+    .grafana-frame { display: block; width: 100%; height: 640px; border: 0; border-radius: 12px; background: #fff; }
+    .monitor-note { margin: 16px 0 0; font-size: 14.5px; color: #A9BED2; }
+    .monitor .btn { margin-top: 18px; }
+    .watch { list-style: none; margin: 0; padding: 0; }
+    .watch li { padding: 14px 0; border-top: 1px solid rgba(143,211,232,.2); }
+    .watch li:first-child { border-top: 0; padding-top: 0; }
+    .watch b { display: block; font-size: 16px; color: #fff; }
+    .watch span { font-size: 14.5px; color: #B9CBDD; }
+
+    /* ---------- 팀 ---------- */
+    .team { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px 28px; }
+    .member .face {
+      width: 72px; height: 72px; border-radius: 50%; background: var(--snow); border: 1px solid var(--line);
+      display: grid; place-items: center; font-weight: 800; font-size: 24px; color: var(--navy); margin-bottom: 14px; overflow: hidden;
+    }
+    .member .face img { width: 100%; height: 100%; object-fit: cover; }
+    .member h3 { margin: 0; font-size: 19px; }
+    .member .role { color: var(--navy-2); font-weight: 600; font-size: 15px; }
+    .member p { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+    .advisor { margin-top: 40px; color: var(--muted); }
+
+    /* ---------- 일정 ---------- */
+    .timeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); position: relative; }
+    .timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 2px; background: var(--line); }
+    .timeline li { position: relative; padding: 32px 12px 0 0; }
+    .timeline li::before {
+      content: ""; position: absolute; top: 0; left: 0; width: 20px; height: 20px; border-radius: 50%;
+      background: #fff; border: 2px solid #9FB4C7;
+    }
+    .timeline li.done::before { background: var(--navy); border-color: var(--navy); }
+    .timeline li.now::before { background: #fff; border: 5px solid var(--warn); }
+    .timeline time { font-size: 14px; color: var(--muted); }
+    .timeline h3 { margin: 2px 0 2px; font-size: 17px; }
+    .timeline .st { font-size: 13.5px; font-weight: 600; color: var(--muted); }
+    .timeline li.done .st { color: var(--navy-2); }
+    .timeline li.now .st { color: #C25E22; }
+
+    /* ---------- 자료실 ---------- */
+    .files { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+    .files li { border-bottom: 1px solid var(--line); }
+    .files a {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+      padding: 18px 4px; text-decoration: none; font-size: 18px; font-weight: 600;
+    }
+    .files a:hover { color: var(--navy-2); background: var(--snow); }
+    .files span { font-size: 14px; color: var(--muted); font-weight: 500; }
+
+    /* ---------- 푸터 ---------- */
+    footer { background: var(--navy); color: #B9CBDD; padding: 48px 0; font-size: 15px; }
+    footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+    footer strong { color: #fff; }
+    footer p { margin: 0; }
+
+    /* ---------- 휴대폰·태블릿 화면 ---------- */
+    @media (max-width: 1040px) {
+      .flow { grid-template-columns: repeat(3, 1fr); }
+      .flow li::after { display: none; }
+    }
+    @media (max-width: 960px) {
+      .hero .wrap, .two, .monitor, .live { grid-template-columns: 1fr; }
+      .team { grid-template-columns: 1fr 1fr; }
+      .timeline { grid-template-columns: 1fr 1fr 1fr; row-gap: 28px; }
+      .timeline::before { display: none; }
+    }
+    @media (max-width: 760px) {
+      body { font-size: 16px; }
+      section.block { padding: 72px 0; }
+      .hero { padding: 56px 0 64px; }
+      .menu-btn { display: block; }
+      .nav ul {
+        display: none; position: absolute; top: 64px; left: 0; right: 0;
+        flex-direction: column; gap: 0; background: var(--navy); padding: 8px 24px 16px;
+      }
+      .nav ul.open { display: flex; }
+      .nav ul a { display: block; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+      .problem, .stats, .flow { grid-template-columns: 1fr; }
+      .ai { grid-template-columns: 1fr; }
+      .ai .arrow { transform: rotate(90deg); justify-self: center; }
+      .timeline { grid-template-columns: 1fr 1fr; }
+      .grafana-frame { height: 520px; }
+      .readouts dd { font-size: 19px; }
+      .pipeline li:not(:last-child)::after { width: 14px; }
+      /* 작은 화면에서는 지도 글자를 키우고 구역 이름은 숨김 */
+      .deck .zname { display: none; }
+      .deck .zval { font-size: 28px; }
+      .deck .tag { font-size: 22px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .deck .zone, .deck .heater { transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- =========================================================
+     상단 메뉴
+     ========================================================= -->
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top">얼음땡<small>2026 캡스톤</small></a>
+    <button class="menu-btn" aria-expanded="false" aria-controls="menu">메뉴</button>
+    <ul id="menu">
+      <li><a href="#problem">배경</a></li>
+      <li><a href="#system">시스템</a></li>
+      <li><a href="#results">결과</a></li>
+      <li><a href="#monitor">모니터링</a></li>
+      <li><a href="#team">팀</a></li>
+      <li><a href="#files">자료실</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- =========================================================
+     ① 메인(히어로)
+     ========================================================= -->
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <p class="org">국립부경대학교 조선해양시스템전공 2026 캡스톤 디자인</p>
+      <h1>AI 기반 선박 착빙 감지 및 선택적 제빙 시스템</h1>
+      <p class="lead">흘수 센서와 자이로센서, AI로 상갑판 어디에 얼마나 얼음이 붙었는지 찾아내고, 그 구역의 열선만 켭니다.</p>
+      <div class="btns">
+        <a class="btn primary" href="#system">시스템 살펴보기</a>
+        <a class="btn ghost" href="#monitor">실시간 모니터링</a>
+      </div>
+    </div>
+    <figure class="deck-figure">
+      <div class="deck" data-deck="hero"></div>
+      <div class="deck-legend" aria-hidden="true">
+        <span><i class="lg-ice"></i>착빙량 (진할수록 많음)</span>
+        <span><i class="lg-heat"></i>열선 가동</span>
+        <span><i class="lg-dist"></i>거리센서 (흘수)</span>
+        <span><i class="lg-gyro"></i>자이로센서</span>
+      </div>
+      <figcaption>작동 방식을 보여주는 예시 화면입니다. 얼음이 쌓인 구역의 열선만 켜지고, 녹으면 꺼집니다. 실제 측정값은 아래 실시간 모니터링에서 볼 수 있습니다.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- =========================================================
+     ② 배경·문제
+     ========================================================= -->
+<section class="block" id="problem">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>얼음은 가끔, 한쪽에 몰려서 생깁니다</h2>
+      <p>북극항로의 착빙은 날씨에 따라 간헐적으로, 바람과 물보라를 받는 쪽에 치우쳐 생깁니다. 그래서 언제 어디에 생겼는지 아는 것이 중요합니다.</p>
+    </div>
+    <div class="problem">
+      <article class="chance">
+        <h3>북극항로라는 기회</h3>
+        <p>북극항로는 아시아와 유럽을 잇는 새로운 항로입니다. 다만 컨테이너선 운항은 7~11월, 약 4~5개월 동안만 가능합니다.</p>
+      </article>
+      <article class="risk">
+        <h3>착빙이라는 위험</h3>
+        <p>차가운 바닷물보라가 갑판에 얼어붙으면 배 윗부분이 무거워지고 무게중심이 올라가 복원성이 나빠집니다. 극지 운항 규정(Polar Code)은 착빙을 감시하고 제거할 수단을 갖추도록 요구합니다.</p>
+      </article>
+      <article>
+        <h3>갑판 전체 가열의 한계</h3>
+        <p>착빙은 기온, 풍속, 수온, 파도에 따라 달라지고 배의 진행 방향에 따라 한쪽에 몰립니다. 갑판 전체 열선을 늘 켜두면 에너지가 낭비됩니다.</p>
+      </article>
+    </div>
+    <p class="goal">우리는 흘수와 기울기 변화로 착빙 위치와 양을 찾아내고, 그 구역의 열선만 켜는 선택적 제빙 시스템을 만들어 80cm 컨테이너선 모형으로 검증합니다.</p>
+    <p class="source">출처: IMO Polar Code Part I-A 4장(복원성·착빙),
+      <a href="https://vos.noaa.gov/MWL/dec_05/ves.shtml">NOAA Mariners Weather Log, Vessel Icing</a>,
+      <a href="https://www.thedcn.com.au/news/northern-sea-route-a-viable-shorter-passage-or-disaster-in-the-making">DCN, Northern Sea Route</a></p>
+  </div>
+</section>
+
+<!-- =========================================================
+     ③ 시스템 개요 (흐름)
+     ========================================================= -->
+<section class="block tint" id="system">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>측정부터 제빙까지 다섯 단계로 움직입니다</h2>
+      <p>센서 값은 InfluxDB에 쌓이고, AI가 착빙 구역을 판단하면 Grafana 대시보드에 보여주고 그 구역의 열선을 켭니다.</p>
+    </div>
+    <ol class="flow">
+      <li>
+        <h3>측정</h3>
+        <span class="dev">거리센서 ×6, MPU6050</span>
+        <p>선수·중앙·선미 양현의 흘수와 선체 기울기를 잽니다.</p>
+      </li>
+      <li>
+        <h3>전송</h3>
+        <span class="dev">ESP32</span>
+        <p>센서 값을 읽어 블루투스로 수신 컴퓨터에 보냅니다.</p>
+      </li>
+      <li>
+        <h3>저장</h3>
+        <span class="dev">InfluxDB Cloud</span>
+        <p>시간별 센서 값을 클라우드에 쌓고, CSV로도 남깁니다.</p>
+      </li>
+      <li>
+        <h3>판단</h3>
+        <span class="dev">AI 모델</span>
+        <p>흘수와 기울기 변화로 착빙 구역과 양을 추정합니다.</p>
+      </li>
+      <li class="out">
+        <h3>표시·제빙</h3>
+        <span class="dev">Grafana, 열선</span>
+        <p>대시보드에 실시간으로 보여주고, 착빙 구역의 열선만 켜도록 신호를 냅니다.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- =========================================================
+     ④ 하드웨어
+     ✏️ images 폴더에 model-top.jpg 를 넣으면 자리표시 대신 사진이 나옵니다
+     ========================================================= -->
+<section class="block" id="hardware">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>80cm 컨테이너선 모형에 센서 일곱 개를 답니다</h2>
+      <p>흘수를 재는 거리센서 6개를 선수·중앙·선미 양현에, 자이로센서를 선체 중앙에 둡니다. 모형은 Rhino로 설계해 3D 프린터로 세 조각을 출력했습니다.</p>
+    </div>
+    <div class="two">
+      <figure style="margin:0">
+        <img class="shot" src="images/model-top.jpg" alt="위에서 본 80cm 컨테이너선 모형과 센서 위치" data-ph>
+        <figcaption class="cap">위에서 본 모형. 표시한 곳이 센서 위치입니다.</figcaption>
+      </figure>
+      <table class="parts">
+        <thead><tr><th>부품</th><th>수량</th><th>역할</th></tr></thead>
+        <tbody>
+          <tr><td>거리센서 VL53L0X</td><td class="qty num">6</td><td>선수·중앙·선미 양현의 흘수 측정</td></tr>
+          <tr><td>MPU6050 자이로·가속도 센서</td><td class="qty num">1</td><td>선체 중앙, 횡경사(roll)·종경사(pitch) 측정</td></tr>
+          <tr><td>ESP32 DevKit</td><td class="qty num">1</td><td>센서 값 읽기, 블루투스 전송</td></tr>
+          <tr><td>컨테이너선 모형 (전장 80cm)</td><td class="qty num">1</td><td>Rhino 설계, 3D 프린팅 3분할 출력</td></tr>
+          <tr><td>착빙 모사용 추와 갑판 위 구조물</td><td class="qty">–</td><td>추를 매다는 위치(x, y)와 높이(z)를 바꿔 착빙 모사</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     ⑤ AI 모델
+     ✏️ [ ] 안을 AI 담당에게 받아서 채우세요
+     ========================================================= -->
+<section class="block tint" id="ai">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>흘수와 기울기 변화로 착빙 구역을 맞힙니다</h2>
+      <p>갑판 위 여러 위치와 높이에 추를 매달아 모은 데이터로, 어느 구역에 얼마만큼 무게가 더해졌는지 맞히도록 학습합니다.</p>
+    </div>
+    <div class="ai">
+      <div class="box">
+        <h3>입력</h3>
+        <ul>
+          <li>흘수 6곳 (거리센서)</li>
+          <li>횡경사 roll (°)</li>
+          <li>종경사 pitch (°)</li>
+        </ul>
+      </div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="box model">
+        <h3>[사용한 알고리즘 이름]</h3>
+        <p>학습 데이터 [ ]개 실험 케이스, 총 [ ]개 샘플</p>
+      </div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="box">
+        <h3>출력</h3>
+        <ul>
+          <li>착빙 구역 (6개 중)</li>
+          <li>착빙량 (g)</li>
+          <li>열선을 켤 구역</li>
+        </ul>
+      </div>
+    </div>
+    <p class="ai-note">[모델을 고른 이유를 한두 문장으로 적으세요. 예: 데이터가 적어도 잘 동작하고, 실시간으로 판단할 수 있을 만큼 빨라 선택했습니다.]</p>
+  </div>
+</section>
+
+<!-- =========================================================
+     ⑥ 실험·결과
+     ✏️ [ ] 숫자를 실제 결과로 바꾸세요
+     ========================================================= -->
+<section class="block" id="results">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>모형 실험 결과</h2>
+      <p>갑판을 6개 구역으로 나누고, 갑판 위 구조물에 추를 매달아 위치와 높이를 바꿔가며 착빙을 모사했습니다.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b class="num">[ ]%</b><span>착빙 구역 판별 정확도</span></div>
+      <div class="stat"><b class="num">±[ ]g</b><span>착빙량 추정 평균 오차</span></div>
+      <div class="stat"><b class="num">[ ]%</b><span>갑판 전체 가열 대비 절약되는 가열 면적</span></div>
+    </div>
+    <div class="two">
+      <figure style="margin:0">
+        <img class="shot" src="images/result-graph.png" alt="구역별 착빙량 추정 결과 그래프" data-ph>
+        <figcaption class="cap">실제 매단 무게와 모델이 추정한 무게 비교</figcaption>
+      </figure>
+      <figure style="margin:0">
+        <!-- ✏️ 유튜브 영상: '공유 → 퍼가기'에서 복사한 <iframe> 코드로 아래 div를 통째로 바꾸세요.
+             width/height는 지우고 style="width:100%;aspect-ratio:16/9;border:0;border-radius:14px" 를 넣으면 크기가 맞습니다. -->
+        <div class="ph video"><div>실험 영상 자리<br>유튜브 퍼가기 코드를 여기에 붙여넣으세요</div></div>
+        <figcaption class="cap">한 구역에 추를 매달았을 때 시스템이 반응하는 모습</figcaption>
+      </figure>
+    </div>
+    <div class="limits">
+      <h3>한계와 다음 과제</h3>
+      <ul>
+        <li>실제 얼음 대신 추로 착빙을 모사했습니다.</li>
+        <li>파도가 없는 수조에서 실험했습니다. 실선에서는 선체 동요를 걸러내는 처리가 필요합니다.</li>
+        <li>실선에서는 같은 원리를 경사계·흘수계 같은 선박용 센서로 확장하고, 연료·평형수 변화를 보정해야 합니다.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     ⑦ 실시간 모니터링
+     이 페이지의 그래프: bridge.py → ThingSpeak → 15초마다 갱신
+     자세한 그래프: bridge.py → InfluxDB → Grafana (버튼)
+     ✏️ ThingSpeak 채널 번호와 Grafana 링크는 맨 아래 <script>의 CONFIG에 넣으세요
+     ========================================================= -->
+<section class="block dark" id="monitor">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>실시간 모니터링</h2>
+      <p>모형에 단 센서 값이 이 페이지에서 15초마다 갱신됩니다. 0.1초 단위의 자세한 그래프는 Grafana 대시보드에서 볼 수 있습니다.</p>
+    </div>
+
+    <p class="status idle" id="live-status" role="status">실시간 값은 실험 기간에 공개됩니다</p>
+
+    <div class="live" id="live" hidden>
+      <div class="panel">
+        <h3>흘수 변화 (거리센서, mm)</h3>
+        <div class="chart" id="live-chart"></div>
+        <div class="legend" id="live-legend"></div>
+        <p class="monitor-note">최근 측정값을 16초씩 평균 낸 값입니다.</p>
+      </div>
+      <div class="panel">
+        <h3>지금 값</h3>
+        <dl class="readouts" id="live-readouts"></dl>
+        <p class="monitor-note" id="live-updated"></p>
+      </div>
+    </div>
+
+    <h3 class="sub-head">더 자세한 그래프</h3>
+    <p class="sub-lead">센서 값을 0.1초 간격 그대로 InfluxDB에 저장하고, Grafana 대시보드로 보여줍니다.</p>
+    <div class="monitor">
+      <div class="panel">
+        <h3>Grafana 대시보드</h3>
+        <div id="grafana-slot">
+          <img class="shot" src="images/grafana-preview.png" alt="Grafana 대시보드 미리보기" data-ph>
+        </div>
+        <a id="grafana-btn" class="btn primary" target="_blank" rel="noopener" hidden>대시보드 새 창에서 열기</a>
+        <p class="monitor-note" id="grafana-note">실시간 대시보드는 실험 기간에 공개됩니다.</p>
+      </div>
+      <div class="panel">
+        <h3>대시보드에서 볼 수 있는 것</h3>
+        <ul class="watch">
+          <li><b>흘수 변화</b><span>선수·중앙·선미 양현의 거리센서 값</span></li>
+          <li><b>선체 기울기</b><span>횡경사(roll)와 종경사(pitch)</span></li>
+          <li><b>추정 착빙 구역과 양</b><span>AI가 판단한 구역 번호와 무게</span></li>
+          <li><b>열선 가동 구역</b><span>지금 열선을 켜야 하는 구역</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     ⑧ 팀 소개
+     ✏️ 사진을 넣으려면 <div class="face">김</div> 를
+        <div class="face"><img src="images/member1.jpg" alt="김태곤"></div> 로 바꾸세요
+     ========================================================= -->
+<section class="block" id="team">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>팀 얼음땡</h2>
+      <p>조선해양시스템전공 학생 여섯 명이 센서, AI, 홈페이지를 나눠 맡았습니다.</p>
+    </div>
+    <div class="team">
+      <div class="member">
+        <div class="face">김</div>
+        <h3>김태곤</h3>
+        <span class="role">팀장 · AI 모델</span>
+        <p>팀을 이끌고, 착빙 위치를 판단하는 AI 모델 학습을 맡았습니다.</p>
+      </div>
+      <div class="member">
+        <div class="face">여</div>
+        <h3>여소연</h3>
+        <span class="role">AI 모델</span>
+        <p>착빙 위치를 판단하는 AI 모델 학습을 맡았습니다.</p>
+      </div>
+      <div class="member">
+        <div class="face">장</div>
+        <h3>장기훈</h3>
+        <span class="role">센서 코딩</span>
+        <p>거리센서와 자이로센서 코드, InfluxDB 전송을 맡았습니다.</p>
+      </div>
+      <div class="member">
+        <div class="face">임</div>
+        <h3>임우진</h3>
+        <span class="role">센서 코딩</span>
+        <p>거리센서와 자이로센서 값을 읽는 코드를 맡았습니다.</p>
+      </div>
+      <div class="member">
+        <div class="face">박</div>
+        <h3>박주현</h3>
+        <span class="role">홈페이지</span>
+        <p>홈페이지 제작과 대시보드 연결을 맡았습니다.</p>
+      </div>
+      <div class="member">
+        <div class="face">H</div>
+        <h3>Htet Htet</h3>
+        <span class="role">홈페이지</span>
+        <p>홈페이지 제작과 대시보드 연결을 맡았습니다.</p>
+      </div>
+    </div>
+    <p class="advisor">지도교수 허정윤 교수님</p>
+  </div>
+</section>
+
+<!-- =========================================================
+     ⑨ 진행 일정
+     ✏️ class="done"(완료) / class="now"(진행 중) / 없음(예정)
+     ========================================================= -->
+<section class="block tint" id="schedule">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>진행 일정</h2>
+    </div>
+    <ol class="timeline">
+      <li class="now"><time>11월 1주</time><h3>센서 코딩·홈페이지 구축</h3><span class="st">진행 중</span></li>
+      <li class="done"><time>11월 2주</time><h3>3D 프린팅</h3><span class="st">완료</span></li>
+      <li class="now"><time>11월 3주</time><h3>센서·대시보드 연결</h3><span class="st">진행 중</span></li>
+      <li class="now"><time>11월 4주</time><h3>AI 학습</h3><span class="st">진행 중</span></li>
+      <li class="now"><time>11월 5주</time><h3>AI 학습·발표 자료</h3><span class="st">진행 중</span></li>
+      <li><time>12월 1주</time><h3>실험</h3><span class="st">예정</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- =========================================================
+     ⑩ 자료실
+     ✏️ href="" 안에 파일 경로나 주소를 넣으세요. PDF는 files 폴더에 넣으면 됩니다.
+     ========================================================= -->
+<section class="block" id="files">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>자료실</h2>
+    </div>
+    <ul class="files">
+      <li><a href="files/final-report.pdf">최종 보고서 <span>PDF</span></a></li>
+      <li><a href="files/presentation.pdf">발표 자료 <span>PDF</span></a></li>
+      <li><a href="files/poster.pdf">포스터 <span>PDF</span></a></li>
+      <li><a href="https://www.youtube.com/">시연 영상 <span>YouTube</span></a></li>
+      <li><a href="https://github.com/">소스 코드 <span>GitHub</span></a></li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>얼음땡</strong> 국립부경대학교 조선해양시스템전공 2026 캡스톤 디자인</p>
+    <p>지도교수 허정윤 교수님</p>
+  </div>
+</footer>
+
+
+<!-- 선박 상갑판 지도 원본 (왼쪽이 선미, 오른쪽이 선수 / 위가 좌현, 아래가 우현) -->
+<template id="deck-tpl">
+  <svg viewBox="0 0 760 226" role="img" aria-label="위에서 본 선박 상갑판, 6개 착빙 구역과 구역별 열선, 거리센서와 자이로센서 위치">
+    <path class="hull" d="M50 50 H560 C640 50 705 95 732 120 C705 145 640 190 560 190 H50 Q30 190 30 170 V70 Q30 50 50 50 Z"/>
+    <g class="bays"></g>
+    <rect class="bridge" x="44" y="62" width="44" height="116" rx="4"/>
+    <!-- 착빙 구역 6개 -->
+    <rect class="zone" x="100" y="58" width="150" height="62"/>
+    <rect class="zone" x="250" y="58" width="150" height="62"/>
+    <rect class="zone" x="400" y="58" width="150" height="62"/>
+    <rect class="zone" x="100" y="120" width="150" height="62"/>
+    <rect class="zone" x="250" y="120" width="150" height="62"/>
+    <rect class="zone" x="400" y="120" width="150" height="62"/>
+    <g class="heaters"></g>
+    <line class="cl" x1="20" y1="120" x2="745" y2="120"/>
+    <!-- 구역 이름과 값 -->
+    <text class="zname" x="112" y="78">선미 좌현</text><text class="zval num" x="112" y="102">0 g</text>
+    <text class="zname" x="262" y="78">중앙 좌현</text><text class="zval num" x="262" y="102">0 g</text>
+    <text class="zname" x="412" y="78">선수 좌현</text><text class="zval num" x="412" y="102">0 g</text>
+    <text class="zname" x="112" y="140">선미 우현</text><text class="zval num" x="112" y="164">0 g</text>
+    <text class="zname" x="262" y="140">중앙 우현</text><text class="zval num" x="262" y="164">0 g</text>
+    <text class="zname" x="412" y="140">선수 우현</text><text class="zval num" x="412" y="164">0 g</text>
+    <!-- ✏️ 거리센서 위치(선수·중앙·선미 양현): 실제 위치에 맞게 x 숫자를 바꾸세요 -->
+    <rect class="dist" x="170" y="45" width="10" height="10"/>
+    <rect class="dist" x="320" y="45" width="10" height="10"/>
+    <rect class="dist" x="470" y="45" width="10" height="10"/>
+    <rect class="dist" x="170" y="185" width="10" height="10"/>
+    <rect class="dist" x="320" y="185" width="10" height="10"/>
+    <rect class="dist" x="470" y="185" width="10" height="10"/>
+    <!-- 자이로센서 (선체 중앙) -->
+    <rect class="gyro" x="319" y="114" width="12" height="12" transform="rotate(45 325 120)"/>
+    <text class="tag" x="36" y="34">좌현</text>
+    <text class="tag" x="36" y="218">우현</text>
+    <text class="tag" x="742" y="104" text-anchor="end">선수</text>
+  </svg>
+</template>
+
+
+<script>
+/* =========================================================
+   ✏️ 설정
+   ========================================================= */
+const CONFIG = {
+  // Grafana 대시보드 → Share → Share externally 로 만든 링크를 '' 안에 넣으세요
+  GRAFANA_URL: 'https://luckymarzipan1826.grafana.net/public-dashboards/ab4a1d59cb9945cca60151212f455095',
+  // true면 홈페이지 안에 대시보드를 넣어서 보여줍니다.
+  // Grafana Cloud는 다른 사이트 안에 넣는 걸 막을 수 있어서, 회색 오류 화면이 나오면 false로 두세요.
+  EMBED: false,
+
+  // 이 페이지 안의 실시간 그래프 (bridge.py가 ThingSpeak로 보낸 값)
+  THINGSPEAK_CHANNEL_ID: '3603492',   // ThingSpeak 채널 번호(숫자). 비워두면 '실험 기간에 공개' 안내만 보임
+  THINGSPEAK_READ_KEY: '',     // 채널이 공개(Public)면 비워두세요
+  // ThingSpeak 필드 번호 약속 (bridge.py의 TS_FIELDS와 같아야 함)
+  TS_FIELDS: { d3: 1, d4: 2, d5: 3, d6: 4, roll: 5, pitch: 6, zone: 7, ice_g: 8 },
+  LIVE_INTERVAL_SEC: 15,  // 몇 초마다 새 값을 가져올지
+  STALE_SEC: 60,          // 이 시간(초)보다 오래 새 값이 없으면 '센서 꺼짐'으로 표시
+  LIVE_POINTS: 60,        // 그래프에 보여줄 값 개수 (16초 × 60 ≈ 16분)
+
+  // 아래는 맨 위 예시 지도(가상 값)용 설정
+  ZONES: ['선미 좌현', '중앙 좌현', '선수 좌현', '선미 우현', '중앙 우현', '선수 우현'],
+  ICE_FULL_SCALE_G: 60,   // 이 값(g)일 때 구역 색이 가장 진해짐
+  HEAT_ON_G: 40,          // 착빙량이 이 값을 넘으면 그 구역 열선 ON
+  HEAT_OFF_G: 8           // 이 값 아래로 녹으면 열선 OFF
+};
+
+
+/* ---------- 휴대폰 메뉴 열고 닫기 ---------- */
+const menuBtn = document.querySelector('.menu-btn');
+const menu = document.getElementById('menu');
+menuBtn.addEventListener('click', () => {
+  const open = menu.classList.toggle('open');
+  menuBtn.setAttribute('aria-expanded', open);
+});
+menu.addEventListener('click', e => {
+  if (e.target.tagName === 'A') { menu.classList.remove('open'); menuBtn.setAttribute('aria-expanded', false); }
+});
+
+
+/* ---------- 사진이 없으면 자리표시 보여주기 ---------- */
+function showPlaceholder(img) {
+  // Grafana 미리보기 사진이 없으면 자리표시 대신 칸을 숨김 (버튼과 안내만 보이게)
+  if (img.closest('#grafana-slot')) { img.closest('#grafana-slot').hidden = true; return; }
+  const box = document.createElement('div');
+  box.className = 'ph';
+  box.innerHTML = '<div>사진 자리<br><code>' + img.getAttribute('src') + '</code> 파일을 넣으면<br>여기에 사진이 나타납니다</div>';
+  img.replaceWith(box);
+}
+function watchImage(img) {
+  if (img.complete && img.naturalWidth === 0) showPlaceholder(img);
+  else img.addEventListener('error', () => showPlaceholder(img));
+}
+document.querySelectorAll('img[data-ph]').forEach(watchImage);
+
+
+/* ---------- 상갑판 지도 만들기 ---------- */
+const SVGNS = 'http://www.w3.org/2000/svg';
+const decks = [...document.querySelectorAll('[data-deck]')].map(host => {
+  const svg = document.getElementById('deck-tpl').content.firstElementChild.cloneNode(true);
+  // 컨테이너 베이 선
+  const bays = svg.querySelector('.bays');
+  for (let x = 125; x < 550; x += 25) {
+    const l = document.createElementNS(SVGNS, 'line');
+    l.setAttribute('class', 'bay');
+    l.setAttribute('x1', x); l.setAttribute('x2', x);
+    l.setAttribute('y1', 58); l.setAttribute('y2', 182);
+    bays.appendChild(l);
+  }
+  // 구역마다 열선(지그재그 선)
+  const heaters = svg.querySelector('.heaters');
+  const zoneRects = [...svg.querySelectorAll('.zone')];
+  const heaterPaths = zoneRects.map(r => {
+    const x0 = +r.getAttribute('x') + 92, x1 = +r.getAttribute('x') + 140;
+    const y = +r.getAttribute('y') + 31;
+    let d = `M${x0} ${y}`;
+    for (let x = x0 + 6, up = true; x <= x1; x += 6, up = !up) d += ` L${x} ${y + (up ? -7 : 7)}`;
+    const p = document.createElementNS(SVGNS, 'path');
+    p.setAttribute('class', 'heater');
+    p.setAttribute('d', d);
+    heaters.appendChild(p);
+    return p;
+  });
+  host.appendChild(svg);
+  return { zones: zoneRects, heaters: heaterPaths, vals: [...svg.querySelectorAll('.zval')] };
+});
+
+function paintDecks(grams, heatOn) {
+  decks.forEach(d => {
+    d.zones.forEach((r, i) => {
+      const a = 0.06 + 0.8 * Math.min(1, grams[i] / CONFIG.ICE_FULL_SCALE_G);
+      r.setAttribute('fill', `rgba(232, 246, 252, ${a.toFixed(3)})`);
+      r.classList.toggle('on', heatOn[i]);
+      d.heaters[i].classList.toggle('on', heatOn[i]);
+    });
+    d.vals.forEach((t, i) => {
+      t.textContent = Math.round(grams[i]) + ' g';
+      const dark = grams[i] / CONFIG.ICE_FULL_SCALE_G > 0.55;
+      t.style.fill = dark ? '#0B2545' : '#fff';
+      t.previousElementSibling.style.fill = dark ? '#13315C' : '';
+    });
+  });
+}
+
+
+/* ---------- 예시 지도 움직이기 (가상 값) ----------
+   한 구역에 얼음이 쌓임 → 기준을 넘으면 그 구역 열선 ON → 녹으면 OFF → 다른 구역에 쌓임 */
+(function runExample() {
+  const ice = [6, 3, 12, 2, 4, 9];
+  const heat = [false, false, false, false, false, false];
+  const order = [2, 5, 1, 3, 0, 4];
+  let tick = 0;
+  function step() {
+    tick++;
+    const active = order[Math.floor(tick / 14) % order.length];
+    ice[active] += 2 + Math.random() * 3;
+    ice.forEach((_, i) => {
+      if (i !== active) ice[i] += Math.random() * 0.4;
+      if (ice[i] >= CONFIG.HEAT_ON_G) heat[i] = true;
+      if (heat[i]) ice[i] -= 4 + Math.random() * 3;
+      if (ice[i] <= CONFIG.HEAT_OFF_G) heat[i] = false;
+      ice[i] = Math.max(0, ice[i]);
+    });
+    paintDecks(ice, heat);
+  }
+  step();
+  setInterval(step, 900);
+})();
+
+
+/* ---------- 실시간 모니터링: 이 페이지 안의 그래프 (ThingSpeak) ---------- */
+(function setupLive() {
+  const id = String(CONFIG.THINGSPEAK_CHANNEL_ID).trim();
+  if (!id) return;   // 채널 번호가 없으면 '실험 기간에 공개' 안내만 보임
+
+  const statusEl = document.getElementById('live-status');
+  const setStatus = (text, kind) => { statusEl.textContent = text; statusEl.className = 'status' + (kind ? ' ' + kind : ''); };
+  const COLORS = ['#8FD3E8', '#F4F8FB', '#A7B4FF', '#F7C873', '#9BE3B8', '#F2A1C0'];
+  const LABELS = { roll: ['횡경사 roll', '°'], pitch: ['종경사 pitch', '°'], zone: ['추정 착빙 구역', ''], ice_g: ['추정 착빙량', 'g'] };
+  const label = name => name[0] === 'd' ? [`거리센서 ${name.slice(1)}번`, 'mm'] : (LABELS[name] || [name, '']);
+  const time = ms => new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const ago = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + '초 전' : s < 3600 ? Math.floor(s / 60) + '분 전' : Math.floor(s / 3600) + '시간 전'; };
+
+  const key = CONFIG.THINGSPEAK_READ_KEY ? `&api_key=${encodeURIComponent(CONFIG.THINGSPEAK_READ_KEY)}` : '';
+  const url = `https://api.thingspeak.com/channels/${encodeURIComponent(id)}/feeds.json?results=${CONFIG.LIVE_POINTS}${key}`;
+  let lastAt = null;
+
+  function rowsFrom(feeds) {
+    return feeds.map(f => {
+      const r = { at: Date.parse(f.created_at) };
+      for (const [name, n] of Object.entries(CONFIG.TS_FIELDS)) {
+        const v = f['field' + n];
+        if (v != null && v !== '') r[name] = Number(v);
+      }
+      return r;
+    }).filter(r => !isNaN(r.at));
+  }
+
+  function niceStep(range) {
+    const raw = range / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag;
+    return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * mag;
+  }
+
+  function drawChart(rows) {
+    const host = document.getElementById('live-chart');
+    const names = Object.keys(CONFIG.TS_FIELDS).filter(n => n[0] === 'd' && rows.some(r => r[n] != null));
+    const vals = rows.flatMap(r => names.map(n => r[n]).filter(v => v != null));
+    if (!names.length || !vals.length) { host.innerHTML = '<p class="monitor-note">아직 거리센서 값이 없습니다.</p>'; return; }
+    const fs = host.clientWidth < 480 ? 24 : 12;
+    const W = 640, H = 300, L = 64, R = 14, T = 14, B = 34;
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
+    const step = niceStep(hi - lo);
+    lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const t0 = rows[0].at, t1 = Math.max(rows.at(-1).at, t0 + 1);
+    const X = t => L + (W - L - R) * (t - t0) / (t1 - t0);
+    const Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="거리센서별 흘수 변화 그래프">`;
+    for (let v = lo; v <= hi + 1e-9; v += step) {
+      svg += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(143,211,232,.14)"/>`;
+      svg += `<text x="${L - 10}" y="${Y(v) + 4}" text-anchor="end" font-size="${fs}" fill="#A9BED2">${Math.round(v)}</text>`;
+    }
+    svg += `<text x="${L}" y="${H - 8}" font-size="${fs}" fill="#A9BED2">${time(t0)}</text>`;
+    svg += `<text x="${W - R}" y="${H - 8}" text-anchor="end" font-size="${fs}" fill="#A9BED2">${time(t1)}</text>`;
+    names.forEach((n, k) => {
+      const pts = rows.filter(r => r[n] != null).map(r => `${X(r.at).toFixed(1)},${Y(r[n]).toFixed(1)}`).join(' ');
+      svg += `<polyline points="${pts}" fill="none" stroke="${COLORS[k % COLORS.length]}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    });
+    host.innerHTML = svg + '</svg>';
+    document.getElementById('live-legend').innerHTML = names
+      .map((n, k) => `<span><i style="background:${COLORS[k % COLORS.length]}"></i>${label(n)[0]}</span>`).join('');
+  }
+
+  function drawReadouts(rows) {
+    const latest = {};
+    rows.forEach(r => Object.entries(r).forEach(([k, v]) => { if (k !== 'at') latest[k] = v; }));
+    const names = Object.keys(CONFIG.TS_FIELDS).filter(n => latest[n] != null);
+    document.getElementById('live-readouts').innerHTML = names.map(n => {
+      const [text, unit] = label(n);
+      let v = latest[n];
+      if (n === 'zone') v = v > 0 ? (CONFIG.ZONES[v - 1] || v) : '없음';
+      else v = (n === 'roll' || n === 'pitch' ? v.toFixed(2) : Math.round(v)) + (unit ? ' ' + unit : '');
+      return `<div><dt>${text}</dt><dd class="num">${v}</dd></div>`;
+    }).join('');
+  }
+
+  function updateClock() {
+    if (lastAt == null) return;
+    document.getElementById('live-updated').textContent = `마지막 측정: ${time(lastAt)} (${ago(Date.now() - lastAt)})`;
+  }
+
+  async function pull() {
+    let rows;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(res.status);
+      rows = rowsFrom((await res.json()).feeds || []);
+    } catch (e) {
+      setStatus('센서 값을 불러오지 못했습니다. 잠시 후 다시 시도합니다.', 'err');
+      return;
+    }
+    if (!rows.length) { setStatus('아직 올라온 센서 값이 없습니다.', 'err'); return; }
+    document.getElementById('live').hidden = false;
+    lastAt = rows.at(-1).at;
+    drawChart(rows);
+    drawReadouts(rows);
+    updateClock();
+    const age = (Date.now() - lastAt) / 1000;
+    if (age <= CONFIG.STALE_SEC) setStatus(`실시간 연결됨, ${CONFIG.LIVE_INTERVAL_SEC}초마다 갱신`);
+    else setStatus(`센서가 꺼져 있어 마지막 측정값을 보여줍니다 (${ago(Date.now() - lastAt)})`, 'err');
+  }
+
+  setStatus('센서 값을 불러오는 중입니다…', 'idle');
+  pull();
+  setInterval(pull, CONFIG.LIVE_INTERVAL_SEC * 1000);
+  setInterval(updateClock, 1000);
+})();
+
+
+/* ---------- 실시간 모니터링: Grafana 연결 ---------- */
+(function setupGrafana() {
+  const url = CONFIG.GRAFANA_URL.trim();
+  if (!url) return;   // 링크가 없으면 미리보기 사진과 '실험 기간에 공개' 안내만 보여줌
+  const btn = document.getElementById('grafana-btn');
+  btn.href = url;
+  btn.hidden = false;
+  document.getElementById('grafana-note').textContent =
+    '버튼을 누르면 Grafana 대시보드가 새 창에서 열립니다. 값은 몇 초마다 자동으로 갱신됩니다.';
+  if (CONFIG.EMBED) {
+    const f = document.createElement('iframe');
+    f.className = 'grafana-frame';
+    f.src = url;
+    f.title = 'Grafana 실시간 대시보드';
+    f.loading = 'lazy';
+    document.getElementById('grafana-slot').replaceChildren(f);
+    document.getElementById('grafana-note').textContent =
+      '대시보드가 보이지 않으면 버튼을 눌러 새 창에서 여세요.';
+  }
+})();
+</script>
+</body>
+</html>
